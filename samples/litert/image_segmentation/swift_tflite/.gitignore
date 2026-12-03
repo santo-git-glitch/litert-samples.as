@@ -1,0 +1,5 @@
+# Model file required at runtime (downloaded or bundled)
+selfie_multiclass_256x256.tflite
+
+# Build artifacts
+.build/

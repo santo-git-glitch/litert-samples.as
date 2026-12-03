@@ -1,0 +1,170 @@
+# Benchmark matrix for the LiteRT performance leaderboard: which model files
+# run on which accelerators, and the platforms and devices rows come from.
+# One model entry becomes one board row per platform, device and accelerator.
+
+runtime:
+  # The benchmark_model release every row is measured with. Binaries live at
+  # gs://litert/binaries/<version>/<platform binary>; run_matrix.py reads the
+  # actual pin from the CLI output, run_local.py fetches this version, and
+  # collect.py uses this value for cached sessions given without --runtime-version.
+  version: "2.2.0"
+
+platforms:
+  # `rows` says how a platform's rows are made: ddp = run_matrix.py submits
+  # `litert benchmark --ddp` sessions, local = run_local.py runs the binary on
+  # the machine it is started on, app = a session recorded from the app under
+  # benchmark/ios, planned = no rows yet. `binary` is the object under
+  # gs://litert/binaries/<version>/ that platform runs (prebuilt platforms only).
+  android:
+    name: Android
+    rows: ddp
+    binary: android_arm64/benchmark_model
+    devices:
+      # Every session runs one job per measured device. `id` is the DDP device id,
+      # `name` its displayName and `os` its osVersion (an Android API level), all
+      # from the device catalog (GET /devices); the board shows `name` and `os`.
+      measured:
+        - id: pa3q-35
+          name: Galaxy S25 Ultra
+          os: Android 15 (API 35)
+      # Named here so their rows render with a name; not submitted until moved up.
+      planned:
+        - id: m1q-36
+          name: Galaxy S26
+          os: Android 16 (API 36)
+  macos:
+    name: macOS
+    rows: local
+    binary: macos_arm64/benchmark_model
+    # The device is the Mac run_local.py runs on: its name, id and OS version are
+    # read from system_profiler and sw_vers and written into the session.
+  ios:
+    name: iOS
+    rows: app
+    # iOS runs no standalone binary: rows come from the app under benchmark/ios,
+    # which builds benchmark_model from LiteRT's source and runs it on a phone,
+    # either attached to a Mac (run_ios.sh) or in Developer Device Platform, where
+    # the app's XCTest runs it (run_ddp_ios.py, runner ddp). The session names the
+    # phone, its OS and the source tag (see ../ios/README.md).
+    devices:
+      # DDP iPhones measured so far; `id`, `name` and `os` from the device catalog.
+      measured:
+        - id: iphone16pro-18-3
+          name: iPhone 16 Pro
+          os: iOS 18.3
+
+runtime_lm:
+  # LiteRT-LM's benchmark binary the LLM rows ran: `litert benchmark <bundle>.litertlm --ddp`
+  # pushes it from gs://litert/binaries/latest/android_arm64/litert_lm/ with every shared
+  # library of that directory (each row lists them with their sha256 from the session's
+  # provenance.txt). `latest` moves, so the rows keep the object's date in the version and
+  # its sha256 here; collect_lm.py stops when the binary that ran has another sha256, since
+  # a moved `latest` is a new row. proto_ref is the git ref whose runtime/proto decodes
+  # metrics.pb; warmup_iterations the leading iterations the medians leave out. The token
+  # counts are the CLI's defaults (--prefill-tokens 1024, --decode-tokens 256,
+  # --max-num-tokens 1280, --num-iterations 5) and are read back from the session.
+  version: "latest@2026-09-18"
+  binary: latest/android_arm64/litert_lm/litert_lm_advanced_main
+  sha256: adac974bea147273b5bc64232d808905667eee69587161368146680df92e2d06
+  proto_ref: v0.17.0   # unchanged on main
+  warmup_iterations: 1   # the first iteration warms up; a row's medians are over the other four
+
+lm_models:
+  # repo: Hugging Face repo. file: the .litertlm bundle. task: the repo's
+  # pipeline tag. backends: cpu, gpu (one `litert benchmark … --ddp` session each).
+  - repo: litert-community/Qwen3-0.6B
+    file: qwen3_0_6b_mixed_int4.litertlm
+    task: text-generation
+    backends: [cpu, gpu]
+
+models:
+  # repo: Hugging Face repo. file: the one .tflite in it to measure. task: the
+  # repo's pipeline tag (the board filters on it). accelerators: cpu, gpu.
+  # An entry is the float .tflite of a litert-community repo that carries a
+  # pipeline tag (one of them where a repo ships several sizes); a quantized
+  # variant of a listed repo can be its own entry (MobileNet-v2 lists two), and
+  # SoC-specific exports (a chip name in the file name) are not listed.
+  - repo: litert-community/MobileNet-v2
+    file: mobilenet_v2.tflite
+    task: image-classification
+    accelerators: [cpu, gpu]
+  - repo: litert-community/MobileNet-v2
+    file: mobilenet_v2_int8_channelwise.tflite
+    task: image-classification
+    accelerators: [cpu, gpu]
+  - repo: litert-community/MobileNet-v2
+    file: mobilenet_v2_dynamic_wi8_afp32.tflite
+    task: image-classification
+    accelerators: [cpu, gpu]
+  - repo: litert-community/MobileNet-v3-small
+    file: mobilenet_v3_small.tflite
+    task: image-classification
+    accelerators: [cpu, gpu]
+  - repo: litert-community/MobileNet-v3-large
+    file: mobilenet_v3_large.tflite
+    task: image-classification
+    accelerators: [cpu, gpu]
+  - repo: litert-community/efficientnet_b0
+    file: efficientnet_b0.tflite
+    task: image-classification
+    accelerators: [cpu, gpu]
+  - repo: litert-community/efficientnet_v2_s
+    file: efficientnet_v2_s.tflite
+    task: image-classification
+    accelerators: [cpu, gpu]
+  - repo: litert-community/resnet18
+    file: resnet18.tflite
+    task: image-classification
+    accelerators: [cpu, gpu]
+  - repo: litert-community/resnet50
+    file: resnet50.tflite
+    task: image-classification
+    accelerators: [cpu, gpu]
+  - repo: litert-community/squeezenet1_1
+    file: squeezenet1_1.tflite
+    task: image-classification
+    accelerators: [cpu, gpu]
+  - repo: litert-community/shufflenet_v2_x0_5
+    file: shufflenet_v2_x0_5.tflite
+    task: image-classification
+    accelerators: [cpu, gpu]
+  - repo: litert-community/googlenet
+    file: googlenet.tflite
+    task: image-classification
+    accelerators: [cpu, gpu]
+  - repo: litert-community/inception_v3
+    file: inception_v3.tflite
+    task: image-classification
+    accelerators: [cpu, gpu]
+  - repo: litert-community/convnext_tiny
+    file: convnext_tiny.tflite
+    task: image-classification
+    accelerators: [cpu, gpu]
+  - repo: litert-community/vit_base_patch16_224.augreg_in1k
+    file: vit_base_patch16_224_fp32.tflite
+    task: image-classification
+    accelerators: [cpu, gpu]
+  - repo: litert-community/lraspp_mobilenet_v3_large
+    file: lraspp_mobilenet_v3_large.tflite
+    task: image-segmentation
+    accelerators: [cpu, gpu]
+  - repo: litert-community/deeplabv3_resnet50
+    file: deeplabv3_resnet50.tflite
+    task: image-segmentation
+    accelerators: [cpu, gpu]
+  - repo: litert-community/whisper-tiny
+    file: whisper_tiny_30s_f32.tflite
+    task: automatic-speech-recognition
+    accelerators: [cpu, gpu]
+  - repo: litert-community/whisper-base
+    file: whisper_base_30s_f32.tflite
+    task: automatic-speech-recognition
+    accelerators: [cpu, gpu]
+  - repo: litert-community/moonshine-tiny
+    file: moonshine_tiny_5s_f32.tflite
+    task: automatic-speech-recognition
+    accelerators: [cpu, gpu]
+  - repo: litert-community/Gecko-110m-en
+    file: Gecko_256_f32.tflite
+    task: question-answering
+    accelerators: [cpu, gpu]
